@@ -1,0 +1,36 @@
+# ==============================================================================
+# 사내 PC 전용 설정 템플릿
+# 이 파일을 복사하여 "config/local_settings.yaml" 로 저장한 뒤 회사 정보를 입력하세요.
+# config/local_settings.yaml 은 .gitignore에 등록되어 GitHub에 절대 올라가지 않습니다.
+# ==============================================================================
+
+app:
+  organization: "OB 맥주 구매/전략팀 (예시)"
+  default_author: "홍길동"
+
+network:
+  # 사내 프록시가 필요한 경우에만 입력
+  http_proxy: ""
+  https_proxy: ""
+  # 사내 SSL 인증서로 인해 HTTPS 오류 발생 시에만 false로 변경
+  ssl_verify: true
+
+news:
+  # [선택] Naver 검색 API 키 (없어도 Google News RSS로 동작)
+  naver_client_id: ""
+  naver_client_secret: ""
+
+outlook:
+  # 실제 사내 배포 수신자 그룹을 여기에 추가하세요
+  recipient_groups:
+    "팀 내부 공유":
+      to:
+        - "member1@company.com"
+        - "member2@company.com"
+      cc:
+        - "leader@company.com"
+    "임원 주간 브리핑":
+      to:
+        - "exec@company.com"
+      cc:
+        - "team@company.com"

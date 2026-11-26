@@ -1,0 +1,67 @@
+# ==============================================================================
+# 기본 공용 설정 (GitHub 공유용 — 비밀번호/API 키/실제 사내 이메일은 넣지 마세요)
+# 회사 PC에서는 이 파일을 복사해 config/local_settings.yaml 을 만들어 덮어쓰기하세요.
+# ==============================================================================
+
+app:
+  title: "사내 마켓 인텔리전스 & 카드뉴스 자동화"
+  organization: "Market Intelligence Team"
+  default_author: "실무 담당자"
+  output_dir: "output"
+
+network:
+  timeout_seconds: 12
+  ssl_verify: true
+  http_proxy: ""
+  https_proxy: ""
+
+news:
+  default_days: 7
+  max_items_per_source: 25
+  max_final_candidates: 15
+  language: "ko"
+  country: "KR"
+  naver_client_id: ""
+  naver_client_secret: ""
+
+# 초보자용 원클릭 키워드 & 연관 가격 지표 프리셋
+presets:
+  - name: "알루미늄(캔) 원자재"
+    keyword: "알루미늄 가격 캔 원자재"
+    price_name: "알루미늄 선물 (LME/COMEX Proxy)"
+    ticker: "ALI=F"
+    unit: "USD/ton"
+    currency: "USD"
+    sample_csv: "sample_data/sample_price_aluminum.csv"
+  - name: "보리/맥아(곡물) 시세"
+    keyword: "보리 맥아 국제 곡물 가격"
+    price_name: "국제 밀/곡물 선물 (Wheat Proxy)"
+    ticker: "ZW=F"
+    unit: "USc/bushel"
+    currency: "USD"
+    sample_csv: "sample_data/sample_price_grain.csv"
+  - name: "원/달러 환율"
+    keyword: "원달러 환율 전망 원자재 수입"
+    price_name: "USD/KRW 환율"
+    ticker: "KRW=X"
+    unit: "KRW"
+    currency: "KRW"
+    sample_csv: "sample_data/sample_price_fx.csv"
+  - name: "국제 유가 & 물류비"
+    keyword: "국제 유가 해상 운임 물류비"
+    price_name: "WTI 원유 선물"
+    ticker: "CL=F"
+    unit: "USD/bbl"
+    currency: "USD"
+    sample_csv: "sample_data/sample_price_aluminum.csv"
+
+# Outlook 배포 수신자 그룹 프리셋 (사내에서는 local_settings.yaml에서 실제 주소로 수정)
+outlook:
+  default_subject_template: "[마켓 브리핑] {keyword} 주요 뉴스 & 가격 트렌드 ({issue_date})"
+  recipient_groups:
+    "샘플 - 내부 검토용":
+      to: ["colleague@company.example.com"]
+      cc: []
+    "샘플 - 구매/SCM 팀 공유":
+      to: ["procurement@company.example.com"]
+      cc: ["manager@company.example.com"]

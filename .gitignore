@@ -1,0 +1,30 @@
+# Python / Virtualenv
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Secrets & Local Corporate Overrides (NEVER commit to GitHub!)
+.env
+config/local_settings.yaml
+*.key
+*.pem
+*.pfx
+
+# Generated Outputs & Temporary Files
+output/
+*.eml
+*.msg
+*.log
+tmp/
+temp/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

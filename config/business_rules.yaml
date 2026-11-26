@@ -1,0 +1,63 @@
+# ==============================================================================
+# 사내 계산 로직 & 규정 파라미터 (코딩 없이 숫자/규칙만 수정 가능)
+# 아래 규칙은 Python 계산 엔진에서 정확히 계산된 뒤 Copilot Agent로 전달됩니다.
+# ==============================================================================
+
+price_thresholds:
+  # 전주 대비(WoW) 변동률 기준 (%)
+  wow_warning_pct: 3.0
+  wow_critical_pct: 6.0
+  # 전월 대비(MoM) 변동률 기준 (%)
+  mom_warning_pct: 5.0
+  mom_critical_pct: 10.0
+  # 전년 대비(YoY) 변동률 기준 (%)
+  yoy_warning_pct: 10.0
+  yoy_critical_pct: 20.0
+
+moving_averages:
+  short_window: 5
+  long_window: 20
+
+# [예시] 사내 규정 매핑 — 회사 실제 규정명/조항으로 교체해 사용하세요
+policy_rules:
+  - id: "RULE-01"
+    condition: "wow_abs_gte_critical"
+    title: "단기 급등락 긴급 점검"
+    description: "전주 대비 변동률이 긴급 기준을 초과함 -> 구매/리스크 담당 부서 긴급 현황 보고 및 공급사 협의 검토"
+  - id: "RULE-02"
+    condition: "mom_abs_gte_warning"
+    title: "월간 원가 영향도 시뮬레이션"
+    description: "전월 대비 변동률이 주의 기준을 초과함 -> 월간 원가 영향도 재산정 및 헤징 비율 점검 권고"
+  - id: "RULE-03"
+    condition: "above_ma_long"
+    title: "중기 추세선(20일 이동평균) 상회"
+    description: "현재 가격이 20일 이동평균을 상회 중 -> 분할 매입 또는 고정가 계약 비중 검토"
+  - id: "RULE-04"
+    condition: "below_ma_long"
+    title: "중기 추세선(20일 이동평균) 하회"
+    description: "현재 가격이 20일 이동평균을 하회 중 -> 저가 매수 기회 및 재고 확보 여력 검토"
+
+news_scoring:
+  duplicate_similarity_threshold: 0.65
+  recency_half_life_days: 3.0
+  trusted_sources:
+    - "연합뉴스"
+    - "한국경제"
+    - "매일경제"
+    - "서울경제"
+    - "머니투데이"
+    - "이데일리"
+    - "Reuters"
+    - "Bloomberg"
+    - "Financial Times"
+  priority_keywords:
+    - "가격"
+    - "전망"
+    - "급등"
+    - "급락"
+    - "관세"
+    - "수급"
+    - "원자재"
+    - "환율"
+    - "공급망"
+    - "계약"
