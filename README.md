@@ -1,90 +1,75 @@
-# 사내 마켓 인텔리전스 & Outlook 카드뉴스 자동화 파이프라인
+# 사내 마켓 인텔리전스 & Outlook 카드뉴스 자동화 파이프라인 (v1.1)
 
-키워드 입력만으로 **최신 뉴스 수집 → 주요 뉴스 선별 → 가격 트렌드 분석 → 사내 Copilot Agent 연계(규정/베스트 프랙티스 반영) → Outlook 호환 카드뉴스 생성 및 자동 배포**까지 초보자도 클릭 몇 번으로 수행할 수 있는 사내 업무 자동화 도구입니다.
+키워드 입력만으로 **티커 자동 매핑 → 최신 뉴스 수집(Google + Naver) → 가격 트렌드 분석 → 사내 Copilot Agent 연계(규정/베스트 프랙티스 반영) → Outlook 호환 카드뉴스 생성 및 배포**까지 초보자도 클릭 몇 번으로 수행할 수 있는 사내 업무 자동화 도구입니다.
 
 ---
 
 ## 핵심 특징
 
-1. **회사 내 웹 크롤링 제한 대응 (크롤링 Zero)**
-   - 차단 위험이 높은 브라우저 크롤링 대신 **Google News RSS + Naver 검색 공식 API + 사내 Excel/CSV 업로드** 3단계 수집 구조를 사용합니다.
-   - 가격 트렌드는 공개 시세 API(`yfinance`)와 **사내 ERP/구매 단가 Excel 업로드**를 모두 지원하며, 방화벽 환경에서도 오프라인 샘플 모드로 즉시 테스트할 수 있습니다.
-2. **Python(확정 계산) + 회사 Copilot Agent Builder(규정/요약) 하이브리드**
-   - 전주/전월/전년 대비 변동률(`WoW`, `MoM`, `YoY`), 이동평균, 임계치 경보 등 **정확한 수치 계산은 Python 코드**가 수행합니다.
-   - 사내 대외비 규정, 계산 가이드, 베스트 프랙티스는 **회사 M365 테넌트 내부의 Copilot Agent Builder**에만 업로드하여 보안을 완벽히 유지합니다.
-3. **Classic / New Outlook 100% 호환 카드뉴스 & 자동 배포**
-   - 이메일에서 깨지지 않는 `<table>` + 인라인 CSS 카드뉴스와 고해상도 가격 추이 차트(CID 인라인 이미지)를 생성합니다.
-   - Windows 로컬 Outlook과 직접 연동해 **초안 메일 창 자동 열기** 또는 **즉시 발송**을 지원하며, COM 연동이 제한된 PC를 위한 **`.eml` 원클릭 내보내기**도 제공합니다.
+1. **초보자용 2단 자동 티커 매핑 (키워드만 입력하면 끝)**
+   - **"알루미늄"**, **"보리"**, **"설탕"**, **"엔화"**, **"하이트진로"** 등 한국어 키워드만 입력해도 [ticker_catalog.yaml](config/ticker_catalog.yaml)(주요 원자재·환율·지수·경쟁사 25종)에서 표준 티커와 단위를 즉시 매칭합니다.
+   - 사전에 없는 키워드는 버튼 한 번으로 **Yahoo Finance 실시간 티커 검색** 후보를 띄워 클릭만으로 선택할 수 있습니다.
+2. **회사 내 웹 크롤링 제한 대응 (Google News RSS + Naver 검색 API + 사내 Excel)**
+   - **별도 API 키 없이** Google News RSS와 Yahoo Finance만으로 즉시 동작합니다.
+   - **Naver 뉴스 검색 API**(무료, 일 25,000건) 키를 발급받아 앱 사이드바에 입력하면 국내 경제지/속보까지 자동으로 함께 수집·중복 제거됩니다.
+   - 외부 접속이 엄격히 차단된 PC에서도 **사내 Excel/CSV 업로드** 및 **오프라인 데모 모드**를 지원합니다.
+3. **Python(확정 계산) + 회사 Copilot Agent Builder(규정/요약) 하이브리드**
+   - 전일/전주/전월/전년 대비 변동률, 이동평균, 임계치 경보는 **Python이 정확히 계산**합니다.
+   - 사내 규정, 계산 가이드, 베스트 프랙티스는 **회사 M365 테넌트 내부의 Copilot Agent Builder**에만 업로드해 보안을 완벽히 유지합니다.
+4. **원클릭 빠른 흐름 & Classic/New Outlook 완벽 호환**
+   - 1단계 **[수집 & 기본 카드뉴스 생성]** 한 번만 누르면 수집·차트·카드뉴스 초안이 동시에 완성되어, 급할 때는 **버튼 2번(수집 → Outlook 열기)**으로 바로 발송할 수 있습니다.
+   - `<table>` + 인라인 CSS 카드뉴스와 CID 인라인 PNG 차트로 Outlook 깨짐을 방지하며, COM 연동이 제한된 환경(New Outlook 포함)을 위한 **`.eml` 더블클릭 발송 파일**도 지원합니다.
 
 ---
 
 ## 회사 PC에서 시작하기 (GitHub 다운로드 후 3분 세팅)
 
 ### 1단계: GitHub에서 다운로드
-- GitHub 저장소 우측 상단 **`<> Code` → `Download ZIP`** 클릭 후 압축 해제 (또는 `git clone <저장소 URL>`)
+- 저장소 우측 상단 **`<> Code` → `Download ZIP`** 클릭 후 압축 해제 (또는 `git clone`)
 
 ### 2단계: 실행 (초보자 1-Click)
 - 폴더 안의 **`실행.bat`** 을 더블클릭합니다.
-- 최초 1회 자동으로 가상환경(`.venv`) 생성 및 패키지 설치가 진행되며, 완료 후 자동으로 웹 브라우저가 열립니다.
+- 최초 1회 `.venv` 자동 생성 및 패키지 설치 후 자동으로 웹 브라우저가 열립니다.
 
-> **사내 프록시 / Naver API / 사내 이메일 수신자 설정 (선택)**
-> - `config/local_settings.example.yaml` 을 복사해 `config/local_settings.yaml` 로 저장한 뒤 사내 수신자 목록·프록시 등을 입력하세요.
-> - `.env.example` 을 복사해 `.env` 로 저장하면 API 키와 프록시를 환경변수로 관리할 수 있습니다.
-> - `config/local_settings.yaml` 과 `.env` 는 `.gitignore` 에 등록되어 있어 GitHub에 절대 업로드되지 않습니다.
+---
+
+## Naver 뉴스 검색 API 등록 방법 (선택 · 국내 뉴스 강화)
+
+Naver API 키를 입력하지 않아도 Google News RSS로 정상 동작하지만, 국내 경제지/속보를 더 풍부하게 모으려면 아래 3단계로 무료 키를 등록하세요.
+
+1. [네이버 개발자센터](https://developers.naver.com) 로그인 → **Application 등록**
+2. 사용 API에서 **`검색`** 체크 → 비로그인 오픈 API 서비스 환경에 **`WEB 설정`** (`http://localhost` 입력) 후 등록
+3. 발급받은 **`Client ID`** 와 **`Client Secret`** 을 앱 왼쪽 사이드바 **`🔑 Naver 뉴스 API 설정`** 에 붙여넣고 **[.env에 저장]** 클릭!
+   - 키는 로컬 `.env` 파일에만 저장되며, `.gitignore`에 등록되어 GitHub에 절대 업로드되지 않습니다.
 
 ---
 
 ## 회사 Microsoft 365 Copilot Agent Builder 연결 방법
 
-이 저장소의 `copilot_agent/` 폴더에 에이전트 구축용 파일이 모두 준비되어 있습니다.
+`copilot_agent/` 폴더에 에이전트 구축용 파일이 모두 준비되어 있습니다.
 
-1. 회사 M365 Copilot(또는 Teams Copilot)에서 **에이전트 만들기 (Agent Builder)** 를 엽니다.
-2. **지침 (Instructions)** 항목에 `copilot_agent/agent_instructions.md` 내용을 그대로 복사해 붙여넣습니다.
-3. **지식 (Knowledge)** 항목에 회사 내부 규정집, 원가/구매 계산 가이드, 베스트 프랙티스 문서를 업로드합니다. (초안 작성이 필요하면 `copilot_agent/knowledge_template.md` 를 양식으로 사용하세요.)
-4. 이 프로그램의 **3단계 [Copilot Agent 연계]** 화면에서:
-   - `[Copilot 전달용 브리핑 패킷 복사]` 또는 `.md` 다운로드 클릭
-   - 사내 Copilot Agent 채팅창에 붙여넣기 (또는 파일 첨부)
-   - 에이전트가 생성한 답변을 통째로 복사해 프로그램의 응답 입력창에 붙여넣고 `[응답 파싱 및 카드뉴스 반영]` 클릭!
+1. 회사 M365 Copilot(또는 Teams Copilot)에서 **에이전트 만들기 (Agent Builder)** 실행
+2. **지침 (Instructions)** 란에 `copilot_agent/agent_instructions.md` 내용을 그대로 복사해 붙여넣기 (사이드바에서도 복사 가능)
+3. **지식 (Knowledge)** 란에 사내 규정집·업무 매뉴얼·베스트 프랙티스 문서 업로드 (`copilot_agent/knowledge_template.md` 참고)
+4. 앱의 **3단계 [회사 Copilot Agent 연계]** 탭에서 패킷 복사 → Copilot에 붙여넣기 → 답변을 다시 붙여넣으면 카드뉴스에 자동 반영됩니다.
 
 ---
 
-## 사내 계산 로직 / 임계치 수정 (코딩 불필요)
+## 사내 규칙 & 스케줄러(CLI) 활용
 
-`config/business_rules.yaml` 파일을 메모장으로 열어 숫자만 바꾸면 즉시 반영됩니다.
-- `price_thresholds`: 전주(`wow`), 전월(`mom`), 전년(`yoy`) 주의/긴급 변동률(%) 기준
-- `moving_averages`: 단기/장기 이동평균 기간 (기본 5일 / 20일)
-- `policy_rules`: 가격 변동 시 자동 감지할 사내 규정 규칙 목록
-- `news_scoring`: 신뢰 언론사 가중치 및 우선 키워드
+- **계산 임계치 / 규정 수정**: `config/business_rules.yaml` (코딩 없이 숫자/문구만 수정)
+- **키워드-티커 사전 추가**: `config/ticker_catalog.yaml`
+- **사내 전용 수신자·프록시 설정**: `config/local_settings.example.yaml`을 복사해 `config/local_settings.yaml`로 저장
+- **명령줄 / Windows 작업 스케줄러 실행 예시**:
+  ```powershell
+  .\.venv\Scripts\python.exe -m src.pipeline --keyword "알루미늄" --days 7 --export-eml --to "team@company.com"
+  ```
 
 ---
 
-## 폴더 구조
-
-```text
-├── 실행.bat                           # 초보자용 원클릭 실행기
-├── app.py                            # Streamlit 4단계 마법사 웹 앱
-├── config/
-│   ├── settings.yaml                 # 공용 기본 설정 (GitHub 포함)
-│   ├── local_settings.example.yaml   # 사내 PC 전용 설정 템플릿
-│   └── business_rules.yaml           # 사내 계산 로직 & 임계치 규칙
-├── copilot_agent/
-│   ├── agent_instructions.md         # Copilot Agent Builder 시스템 지침서
-│   ├── knowledge_template.md         # 사내 규정·베스트 프랙티스 지식 템플릿
-│   └── output_schema.md              # Agent ↔ Python 입출력 규격서
-├── src/
-│   ├── models.py                     # 공통 데이터 스키마
-│   ├── config_loader.py              # 설정/프록시/.env 로더
-│   ├── collectors/                   # 뉴스(RSS/API/파일) & 가격(API/파일) 수집기
-│   ├── analytics/                    # 변동률·이동평균·규정 판정 계산 엔진
-│   ├── copilot_bridge/               # Copilot 브리핑 패킷 생성기 & 응답 파서
-│   ├── renderer/                     # 가격 차트(PNG) & Outlook 카드뉴스 HTML 렌더러
-│   └── dispatcher/                   # Outlook COM (초안/발송) & .eml 내보내기
-├── sample_data/                      # 오프라인 테스트용 샘플 뉴스/가격 CSV
-└── tests/                            # 모듈별 단위 테스트
-```
-
-## 개발자 / 테스트 실행
+## 개발자 테스트 실행
 
 ```powershell
+.\.venv\Scripts\pip.exe install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -v
 ```

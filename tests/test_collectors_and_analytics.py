@@ -19,9 +19,12 @@ from src.collectors import (
     fetch_yfinance_series,
     load_news_from_file,
     load_price_from_file,
+    match_catalog_tickers,
+    resolve_keyword_to_tickers,
 )
 from src.config_loader import PROJECT_ROOT, load_business_rules
 from src.models import NewsItem, PricePoint, PriceSeries
+from src.utils import now_kst
 
 
 # ---------------------------------------------------------------------------
@@ -84,7 +87,72 @@ def test_fetch_naver_news_api_requires_credentials_and_cleans_tags() -> None:
     assert len(items) == 1
     assert "<b>" not in items[0].title
     assert "<b>" not in items[0].summary
-    assert items[0].source == "mk.co.kr"
+    assert items[0].source == "매일경제"
+
+
+def test_google_news_rss_converts_utc_to_kst_and_strips_redundant_summary() -> None:
+    rss_xml = """<?xml version="1.0" encoding="UTF-8" ?>
+    <rss version="2.0">
+      <channel>
+        <item>
+          <title>보리 국제 시세 보합세 - 매일경제</title>
+          <link>https://example.com/g/2</link>
+          <pubDate>Thu, 26 Nov 2026 00:15:00 +0000</pubDate>
+          <description>보리 국제 시세 보합세 매일경제</description>
+          <source url="https://mk.co.kr">매일경제</source>
+        </item>
+      </channel>
+    </rss>""".encode("utf-8")
+
+    mock_resp = MagicMock()
+    mock_resp.content = rss_xml
+    mock_resp.raise_for_status.return_value = None
+
+    with patch("src.collectors.news_collector.requests.get", return_value=mock_resp):
+        items = fetch_google_news_rss("보리", days=7)
+
+    assert len(items) == 1
+    assert items[0].published_at == "2026-11-26 09:15"
+    assert items[0].summary == ""
+
+
+def test_fetch_naver_news_api_maps_press_names_and_filters_by_days() -> None:
+    fresh_pub = (now_kst() - timedelta(days=1)).strftime("%a, %d %b %Y %H:%M:%S +0900")
+    stale_pub = (now_kst() - timedelta(days=10)).strftime("%a, %d %b %Y %H:%M:%S +0900")
+
+    mock_resp = MagicMock()
+    mock_resp.raise_for_status.return_value = None
+    mock_resp.json.return_value = {
+        "items": [
+            {
+                "title": "알루미늄 수급 점검",
+                "originallink": "https://www.hankyung.com/economy/1",
+                "link": "https://news.naver.com/1",
+                "description": "최신 기사",
+                "pubDate": fresh_pub,
+            },
+            {
+                "title": "조선비즈 환율 전망",
+                "originallink": "https://biz.chosun.com/stock/2",
+                "link": "https://news.naver.com/2",
+                "description": "최신 기사2",
+                "pubDate": fresh_pub,
+            },
+            {
+                "title": "오래된 기사",
+                "originallink": "https://www.yna.co.kr/view/3",
+                "link": "https://news.naver.com/3",
+                "description": "기간 초과",
+                "pubDate": stale_pub,
+            },
+        ]
+    }
+    settings = {"news": {"naver_client_id": "cid", "naver_client_secret": "csec"}}
+    with patch("src.collectors.news_collector.requests.get", return_value=mock_resp):
+        items = fetch_naver_news_api("알루미늄", max_items=10, settings=settings, days=7)
+
+    assert [item.source for item in items] == ["한국경제", "조선비즈"]
+    assert all(item.title != "오래된 기사" for item in items)
 
 
 def test_load_news_from_sample_csv_and_korean_uploaded_files() -> None:
@@ -328,3 +396,53 @@ def test_analyze_price_series_warning_and_normal_states() -> None:
     assert warn_res.alert_level == "WARNING"
     assert warn_res.wow_pct == -4.0
     assert any(r.startswith("[RULE-04]") for r in warn_res.triggered_rules)
+
+
+# ---------------------------------------------------------------------------
+# Ticker resolver tests
+# ---------------------------------------------------------------------------
+
+
+def test_match_catalog_tickers_resolves_aluminum_and_barley() -> None:
+    aluminum = match_catalog_tickers("알루미늄")
+    assert aluminum
+    assert aluminum[0].ticker == "ALI=F"
+    assert aluminum[0].match_type == "catalog"
+
+    barley = match_catalog_tickers("보리")
+    assert barley
+    assert barley[0].ticker == "ZW=F"
+    assert barley[0].match_type == "catalog"
+
+    # Single-char exact alias ("금") should match GC=F without noisy substring matches
+    gold = match_catalog_tickers("금")
+    assert gold
+    assert gold[0].ticker == "GC=F"
+
+
+def test_resolve_keyword_to_tickers_falls_back_to_yahoo_search() -> None:
+    mock_search = MagicMock()
+    mock_search.quotes = [
+        {
+            "symbol": "ZN=F",
+            "shortname": "Zinc Futures",
+            "quoteType": "FUTURE",
+            "exchange": "CMX",
+            "currency": "USD",
+        }
+    ]
+
+    with patch("src.collectors.ticker_resolver.yf.Search", return_value=mock_search) as search_cls:
+        candidates = resolve_keyword_to_tickers(
+            "아연선물특수키워드",
+            allow_live_search=True,
+            settings={"network": {"https_proxy": "http://proxy.corp:8080"}},
+            max_results=3,
+        )
+
+    assert search_cls.called
+    assert len(candidates) == 1
+    assert candidates[0].ticker == "ZN=F"
+    assert candidates[0].name == "Zinc Futures"
+    assert candidates[0].match_type == "yahoo_search"
+    assert candidates[0].currency == "USD"

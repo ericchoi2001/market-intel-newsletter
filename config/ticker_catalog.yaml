@@ -1,0 +1,235 @@
+# ==============================================================================
+# 사내 표준 키워드 -> Yahoo Finance 티커 자동 매핑 사전
+# 초보자가 한국어 키워드만 입력해도 표준 티커/단위/대체지표 안내를 자동 매칭합니다.
+# 회사에서만 쓰는 특수 품목이 있으면 아래 형식대로 자유롭게 추가할 수 있습니다.
+# ==============================================================================
+
+catalog:
+  # --- 포장재 / 금속 원자재 ---
+  - ticker: "ALI=F"
+    name: "알루미늄 선물 (Aluminum Futures)"
+    unit: "USD/ton"
+    currency: "USD"
+    category: "원자재/금속"
+    sample_csv: "sample_data/sample_price_aluminum.csv"
+    suggested_news_query: "알루미늄 가격 LME 캔 원자재"
+    note: "음료 캔 원자재 표준 벤치마크"
+    aliases: ["알루미늄", "알미늄", "캔", "알루미늄캔", "lme", "aluminum", "aluminium"]
+
+  - ticker: "HG=F"
+    name: "구리 선물 (Copper Futures)"
+    unit: "USD/lb"
+    currency: "USD"
+    category: "원자재/금속"
+    suggested_news_query: "구리 국제 가격 수급 전망"
+    note: "산업 금속 경기 선행 지표"
+    aliases: ["구리", "동", "전기동", "copper"]
+
+  - ticker: "GC=F"
+    name: "금 선물 (Gold Futures)"
+    unit: "USD/oz"
+    currency: "USD"
+    category: "귀금속"
+    suggested_news_query: "국제 금 시세 전망"
+    note: "안전자산/인플레이션 지표"
+    aliases: ["금", "골드", "금값", "gold"]
+
+  - ticker: "SI=F"
+    name: "은 선물 (Silver Futures)"
+    unit: "USD/oz"
+    currency: "USD"
+    category: "귀금속"
+    suggested_news_query: "국제 은 가격 전망"
+    note: ""
+    aliases: ["은", "실버", "silver"]
+
+  # --- 곡물 / 식음료 원재료 ---
+  - ticker: "ZW=F"
+    name: "국제 밀 선물 (보리/맥아 Proxy)"
+    unit: "USc/bushel"
+    currency: "USD"
+    category: "원자재/곡물"
+    sample_csv: "sample_data/sample_price_grain.csv"
+    suggested_news_query: "보리 맥아 국제 곡물 가격 작황"
+    note: "보리/맥아는 공개 선물 티커가 없어 상관성이 높은 밀 선물을 Proxy 지표로 사용"
+    aliases: ["보리", "맥아", "몰트", "밀", "소맥", "곡물", "맥주원료", "barley", "malt", "wheat"]
+
+  - ticker: "ZC=F"
+    name: "옥수수 선물 (Corn Futures)"
+    unit: "USc/bushel"
+    currency: "USD"
+    category: "원자재/곡물"
+    sample_csv: "sample_data/sample_price_grain.csv"
+    suggested_news_query: "옥수수 국제 가격 전분당 곡물"
+    note: "전분당/발효 원재료 및 사료 벤치마크"
+    aliases: ["옥수수", "전분당", "콘", "corn"]
+
+  - ticker: "ZS=F"
+    name: "대두 선물 (Soybean Futures)"
+    unit: "USc/bushel"
+    currency: "USD"
+    category: "원자재/곡물"
+    suggested_news_query: "국제 대두 콩 가격 전망"
+    note: ""
+    aliases: ["대두", "콩", "soybean", "soy"]
+
+  - ticker: "SB=F"
+    name: "원당/설탕 선물 (Sugar #11 Futures)"
+    unit: "USc/lb"
+    currency: "USD"
+    category: "원자재/식음료"
+    suggested_news_query: "국제 설탕 원당 가격 수급"
+    note: "음료/식품 감미료 원가 벤치마크"
+    aliases: ["설탕", "원당", "당류", "sugar"]
+
+  - ticker: "KC=F"
+    name: "커피 원두 선물 (Coffee Futures)"
+    unit: "USc/lb"
+    currency: "USD"
+    category: "원자재/식음료"
+    suggested_news_query: "국제 커피 원두 가격 전망"
+    note: ""
+    aliases: ["커피", "원두", "아라비카", "coffee"]
+
+  - ticker: "DBA"
+    name: "농산물 종합 ETF (Invesco DB Agriculture)"
+    unit: "USD"
+    currency: "USD"
+    category: "원자재/곡물"
+    sample_csv: "sample_data/sample_price_grain.csv"
+    suggested_news_query: "글로벌 농산물 곡물 식량 가격"
+    note: "곡물/식음료 전반의 광범위한 추세 확인용"
+    aliases: ["농산물", "식량", "호프", "홉", "식품원자재", "agriculture"]
+
+  # --- 에너지 / 물류 ---
+  - ticker: "CL=F"
+    name: "WTI 원유 선물 (Crude Oil WTI)"
+    unit: "USD/bbl"
+    currency: "USD"
+    category: "에너지/물류"
+    suggested_news_query: "국제 유가 WTI 물류비 전망"
+    note: "에너지·플라스틱(PET)·물류 유류할증료 핵심 변수"
+    aliases: ["유가", "원유", "국제유가", "wti", "석유", "pet", "페트", "플라스틱", "oil", "crude"]
+
+  - ticker: "BZ=F"
+    name: "브렌트유 선물 (Brent Crude Oil)"
+    unit: "USD/bbl"
+    currency: "USD"
+    category: "에너지/물류"
+    suggested_news_query: "브렌트유 국제 유가 전망"
+    note: "유럽·아시아 기준 국제 유가"
+    aliases: ["브렌트", "브렌트유", "brent"]
+
+  - ticker: "NG=F"
+    name: "천연가스 선물 (Natural Gas Futures)"
+    unit: "USD/MMBtu"
+    currency: "USD"
+    category: "에너지/물류"
+    suggested_news_query: "천연가스 LNG 에너지 가격 공장 연료비"
+    note: "유리병 제조(용해로)·공장 스팀/전력 원가 핵심 변수"
+    aliases: ["천연가스", "가스", "lng", "유리병", "병", "전력", "에너지", "natural gas"]
+
+  - ticker: "BDRY"
+    name: "글로벌 벌크선 운임 ETF (Breakwave Dry Bulk)"
+    unit: "USD"
+    currency: "USD"
+    category: "에너지/물류"
+    suggested_news_query: "해상 운임 물류비 해운 지수"
+    note: "해상 벌크/원자재 운임 추세 Proxy ETF"
+    aliases: ["운임", "해상운임", "물류", "물류비", "해운", "선박", "bdi", "scfi", "shipping", "freight"]
+
+  # --- 환율 ---
+  - ticker: "KRW=X"
+    name: "원/달러 환율 (USD/KRW)"
+    unit: "KRW"
+    currency: "KRW"
+    category: "환율"
+    sample_csv: "sample_data/sample_price_fx.csv"
+    suggested_news_query: "원달러 환율 전망 수입 원가"
+    note: "수입 원자재 결제 핵심 환율"
+    aliases: ["환율", "원달러", "달러", "미국달러", "usd", "usdkrw", "fx"]
+
+  - ticker: "EURKRW=X"
+    name: "원/유로 환율 (EUR/KRW)"
+    unit: "KRW"
+    currency: "KRW"
+    category: "환율"
+    sample_csv: "sample_data/sample_price_fx.csv"
+    suggested_news_query: "유로 환율 전망 유럽 수입"
+    note: "유럽산 맥아/설비/수입맥주 결제 환율"
+    aliases: ["유로", "유로화", "원유로", "eur", "eurkrw"]
+
+  - ticker: "JPYKRW=X"
+    name: "원/엔 환율 (JPY/KRW)"
+    unit: "KRW"
+    currency: "KRW"
+    category: "환율"
+    sample_csv: "sample_data/sample_price_fx.csv"
+    suggested_news_query: "엔화 환율 원엔 전망"
+    note: "일본 수입 품목 및 설비 결제 환율"
+    aliases: ["엔화", "엔", "원엔", "일본엔", "jpy", "jpykrw"]
+
+  - ticker: "CNYKRW=X"
+    name: "원/위안 환율 (CNY/KRW)"
+    unit: "KRW"
+    currency: "KRW"
+    category: "환율"
+    sample_csv: "sample_data/sample_price_fx.csv"
+    suggested_news_query: "위안화 환율 중국 수입"
+    note: "중국산 원부자재 결제 환율"
+    aliases: ["위안", "위안화", "원위안", "중국위안", "cny", "cnykrw"]
+
+  # --- 주류/음료 업계 주요 상장사 & 거시 지수 ---
+  - ticker: "BUD"
+    name: "AB InBev (NYSE: BUD)"
+    unit: "USD"
+    currency: "USD"
+    category: "주류/기업"
+    suggested_news_query: "AB인베브 오비맥주 글로벌 맥주 실적"
+    note: "글로벌 모회사 주가 추이"
+    aliases: ["ab인베브", "오비맥주", "버드와이저", "카스", "abinbev", "bud", "budweiser"]
+
+  - ticker: "000080.KS"
+    name: "하이트진로 (KRX: 000080)"
+    unit: "KRW"
+    currency: "KRW"
+    category: "주류/기업"
+    suggested_news_query: "하이트진로 맥주 소주 시장 점유율"
+    note: "국내 주류 경쟁사 동향"
+    aliases: ["하이트진로", "하이트", "테라", "켈리", "참이슬", "진로", "hite"]
+
+  - ticker: "005300.KS"
+    name: "롯데칠성음료 (KRX: 005300)"
+    unit: "KRW"
+    currency: "KRW"
+    category: "주류/기업"
+    suggested_news_query: "롯데칠성 주류 맥주 크러시 새로"
+    note: "국내 주류/음료 경쟁사 동향"
+    aliases: ["롯데칠성", "롯데주류", "클라우드", "크러시", "새로", "lotte"]
+
+  - ticker: "HEIA.AS"
+    name: "하이네켄 (Euronext: HEIA)"
+    unit: "EUR"
+    currency: "EUR"
+    category: "주류/기업"
+    suggested_news_query: "하이네켄 글로벌 맥주 실적 전망"
+    note: "글로벌 경쟁사 동향"
+    aliases: ["하이네켄", "heineken"]
+
+  - ticker: "^KS11"
+    name: "코스피 지수 (KOSPI)"
+    unit: "pt"
+    currency: "KRW"
+    category: "거시지수"
+    suggested_news_query: "코스피 국내 증시 거시경제 전망"
+    note: ""
+    aliases: ["코스피", "kospi", "국내증시"]
+
+  - ticker: "^GSPC"
+    name: "S&P 500 지수"
+    unit: "pt"
+    currency: "USD"
+    category: "거시지수"
+    suggested_news_query: "미국 증시 S&P500 경기 전망"
+    note: ""
+    aliases: ["s&p", "s&p500", "미국증시", "sp500"]

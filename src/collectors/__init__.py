@@ -12,6 +12,12 @@ from .price_collector import (
     fetch_yfinance_series,
     load_price_from_file,
 )
+from .ticker_resolver import (
+    load_ticker_catalog,
+    match_catalog_tickers,
+    resolve_keyword_to_tickers,
+    search_yahoo_tickers,
+)
 
 __all__ = [
     "collect_news",
@@ -22,4 +28,8 @@ __all__ = [
     "collect_price_series",
     "fetch_yfinance_series",
     "load_price_from_file",
+    "load_ticker_catalog",
+    "match_catalog_tickers",
+    "search_yahoo_tickers",
+    "resolve_keyword_to_tickers",
 ]

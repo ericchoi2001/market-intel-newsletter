@@ -39,6 +39,24 @@ class PricePoint:
 
 
 @dataclass
+class TickerCandidate:
+    """Resolved market ticker candidate for a user keyword."""
+
+    ticker: str
+    name: str
+    unit: str = ""
+    currency: str = "USD"
+    category: str = "원자재/지수"
+    match_type: str = "catalog"  # "catalog" | "yahoo_search"
+    note: str = ""
+    sample_csv: str = ""
+    suggested_news_query: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class PriceSeries:
     """Raw price time series returned by a collector."""
 

@@ -5,10 +5,9 @@ from __future__ import annotations
 import difflib
 import hashlib
 import html
-import io
 import math
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
@@ -25,9 +24,37 @@ from src.config_loader import (
     load_settings,
 )
 from src.models import NewsItem
+from src.utils import now_kst, read_tabular_file, to_kst_naive
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
+
+_NAVER_DOMAIN_PRESS_MAP: dict[str, str] = {
+    "hankyung.com": "한국경제",
+    "mk.co.kr": "매일경제",
+    "yna.co.kr": "연합뉴스",
+    "sedaily.com": "서울경제",
+    "mt.co.kr": "머니투데이",
+    "edaily.co.kr": "이데일리",
+    "biz.chosun.com": "조선비즈",
+    "chosun.com": "조선일보",
+    "joongang.co.kr": "중앙일보",
+    "donga.com": "동아일보",
+    "fnnews.com": "파이낸셜뉴스",
+    "heraldcorp.com": "헤럴드경제",
+    "asiae.co.kr": "아시아경제",
+    "newsis.com": "뉴시스",
+    "news1.kr": "뉴스1",
+    "etnews.com": "전자신문",
+    "hankookilbo.com": "한국일보",
+    "khan.co.kr": "경향신문",
+    "hani.co.kr": "한겨레",
+}
+_SORTED_NAVER_DOMAIN_PRESS: list[tuple[str, str]] = sorted(
+    _NAVER_DOMAIN_PRESS_MAP.items(),
+    key=lambda item: len(item[0]),
+    reverse=True,
+)
 
 _COLUMN_ALIASES: dict[str, set[str]] = {
     "title": {"title", "제목", "기사제목", "뉴스제목", "headline"},
@@ -55,23 +82,25 @@ def _make_news_id(title: str, url: str) -> str:
 
 
 def _parse_datetime(value: Any) -> datetime | None:
-    """Best-effort parser converting RSS struct_time, RFC2822, or ISO strings to naive local-style datetime."""
+    """Best-effort parser converting RSS struct_time, RFC2822, or ISO strings to KST naive datetime."""
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=None) if value.tzinfo else value
+        return to_kst_naive(value)
 
-    # feedparser time.struct_time
+    # feedparser time.struct_time (feedparser normalizes parsed dates to UTC)
     if hasattr(value, "tm_year") and hasattr(value, "tm_mon"):
         try:
-            return datetime(
+            dt = datetime(
                 value.tm_year,
                 value.tm_mon,
                 value.tm_mday,
                 value.tm_hour,
                 value.tm_min,
                 value.tm_sec,
+                tzinfo=timezone.utc,
             )
+            return to_kst_naive(dt)
         except (TypeError, ValueError):
             return None
 
@@ -83,9 +112,7 @@ def _parse_datetime(value: Any) -> datetime | None:
     try:
         dt = parsedate_to_datetime(text)
         if dt is not None:
-            if dt.tzinfo is not None:
-                dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-            return dt
+            return to_kst_naive(dt)
     except (TypeError, ValueError, IndexError):
         pass
 
@@ -93,9 +120,7 @@ def _parse_datetime(value: Any) -> datetime | None:
     normalized = text.replace("Z", "+00:00")
     try:
         dt = datetime.fromisoformat(normalized)
-        if dt.tzinfo is not None:
-            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-        return dt
+        return to_kst_naive(dt)
     except ValueError:
         pass
 
@@ -137,6 +162,32 @@ def _extract_google_title_and_source(entry: Any) -> tuple[str, str]:
     return raw_title, "Google 뉴스"
 
 
+def _clean_google_summary(summary: str, title: str, source: str) -> str:
+    """Drop redundant Google RSS summaries that merely repeat the title and source."""
+    if not summary:
+        return ""
+    if summary == title or summary == f"{title} {source}":
+        return ""
+    if summary.startswith(title):
+        remainder = summary[len(title) :].strip()
+        if not remainder or remainder == source:
+            return ""
+    return summary
+
+
+def _resolve_naver_press(url: str) -> str:
+    """Map a Naver news article URL domain to a clean Korean press name."""
+    if not url:
+        return "네이버뉴스"
+    domain = urlparse(url).netloc.lower().split(":", 1)[0].removeprefix("www.")
+    if not domain:
+        return "네이버뉴스"
+    for known_domain, press_name in _SORTED_NAVER_DOMAIN_PRESS:
+        if domain == known_domain or domain.endswith(f".{known_domain}"):
+            return press_name
+    return domain
+
+
 def fetch_google_news_rss(
     keyword: str,
     days: int = 7,
@@ -159,10 +210,14 @@ def fetch_google_news_rss(
         if not title:
             continue
         link = str(entry.get("link", "")).strip()
-        summary = _clean_html_text(entry.get("summary") or entry.get("description") or "")
-        if summary == title:
-            summary = ""
-        published_raw = entry.get("published_parsed") or entry.get("published") or entry.get("updated_parsed")
+        raw_summary = _clean_html_text(entry.get("summary") or entry.get("description") or "")
+        summary = _clean_google_summary(raw_summary, title, source)
+        published_raw = (
+            entry.get("published")
+            or entry.get("updated")
+            or entry.get("published_parsed")
+            or entry.get("updated_parsed")
+        )
         published_at = _format_published_at(published_raw, fallback=str(entry.get("published", "")))
         items.append(
             NewsItem(
@@ -182,6 +237,7 @@ def fetch_naver_news_api(
     keyword: str,
     max_items: int = 20,
     settings: dict[str, Any] | None = None,
+    days: int | None = None,
 ) -> list[NewsItem]:
     """Fetch news articles via Naver Search OpenAPI when client credentials are configured."""
     cfg = settings or {}
@@ -210,16 +266,20 @@ def fetch_naver_news_api(
     resp.raise_for_status()
     payload = resp.json()
 
+    cutoff = now_kst() - timedelta(days=days) if days is not None else None
     items: list[NewsItem] = []
     for raw in payload.get("items", []):
         title = _clean_html_text(raw.get("title", ""))
         if not title:
             continue
+        pub_raw = raw.get("pubDate")
+        pub_dt = _parse_datetime(pub_raw)
+        if cutoff is not None and pub_dt is not None and pub_dt < cutoff:
+            continue
         url = str(raw.get("originallink") or raw.get("link") or "").strip()
-        domain = urlparse(url).netloc.removeprefix("www.") if url else ""
-        source = domain or "네이버뉴스"
+        source = _resolve_naver_press(url)
         summary = _clean_html_text(raw.get("description", ""))
-        published_at = _format_published_at(raw.get("pubDate"), fallback=str(raw.get("pubDate", "")))
+        published_at = _format_published_at(pub_raw, fallback=str(pub_raw or ""))
         items.append(
             NewsItem(
                 id=_make_news_id(title, url),
@@ -232,45 +292,6 @@ def fetch_naver_news_api(
             )
         )
     return items
-
-
-def _read_news_dataframe(file_obj_or_path: str | Path | Any) -> pd.DataFrame:
-    """Read a CSV or Excel file from a path or file-like object."""
-    is_path = isinstance(file_obj_or_path, (str, Path))
-    if is_path:
-        path = Path(file_obj_or_path)
-        if not path.exists():
-            raise FileNotFoundError(f"뉴스 파일을 찾을 수 없습니다: {path}")
-        is_excel = path.suffix.lower() in {".xlsx", ".xls"}
-        if is_excel:
-            return pd.read_excel(path, engine="openpyxl")
-        last_err: Exception | None = None
-        for enc in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
-            try:
-                return pd.read_csv(path, encoding=enc)
-            except UnicodeDecodeError as exc:
-                last_err = exc
-        raise last_err if last_err else ValueError(f"CSV 파일을 읽을 수 없습니다: {path}")
-
-    # File-like object (e.g., Streamlit UploadedFile or BytesIO)
-    name = str(getattr(file_obj_or_path, "name", "") or "").lower()
-    if hasattr(file_obj_or_path, "seek"):
-        file_obj_or_path.seek(0)
-    raw_bytes = file_obj_or_path.read()
-    if isinstance(raw_bytes, str):
-        raw_bytes = raw_bytes.encode("utf-8")
-
-    is_excel = name.endswith((".xlsx", ".xls")) or raw_bytes[:2] == b"PK"
-    if is_excel:
-        return pd.read_excel(io.BytesIO(raw_bytes), engine="openpyxl")
-
-    last_err = None
-    for enc in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
-        try:
-            return pd.read_csv(io.BytesIO(raw_bytes), encoding=enc)
-        except UnicodeDecodeError as exc:
-            last_err = exc
-    raise last_err if last_err else ValueError("업로드된 CSV 파일을 읽을 수 없습니다.")
 
 
 def _resolve_columns(columns: Any) -> dict[str, str]:
@@ -295,7 +316,7 @@ def _clean_cell(val: Any) -> str:
 
 def load_news_from_file(file_obj_or_path: str | Path | Any, keyword: str = "") -> list[NewsItem]:
     """Load NewsItem list from a CSV or Excel file (path or UploadedFile/BytesIO)."""
-    df = _read_news_dataframe(file_obj_or_path)
+    df, _ = read_tabular_file(file_obj_or_path)
     if df.empty:
         return []
 
@@ -393,7 +414,7 @@ def deduplicate_and_rank_news(
     priority_keywords = [str(k) for k in scoring_cfg.get("priority_keywords", [])]
     keyword_tokens = [tok.lower() for tok in keyword.split() if tok.strip()]
 
-    now = datetime.now()
+    now = now_kst()
     scored: list[NewsItem] = []
     for item in items:
         item.score = _score_news_item(
@@ -477,11 +498,16 @@ def collect_news(
                 keyword=keyword,
                 max_items=max_per_source,
                 settings=resolved_settings,
+                days=days,
             )
             collected.extend(naver_items)
             notices.append(f"네이버 뉴스 API에서 {len(naver_items)}건의 기사를 수집했습니다.")
         except Exception as exc:
             notices.append(f"네이버 뉴스 API 수집에 실패했습니다: {exc}")
+    else:
+        notices.append(
+            "Naver 뉴스 API 미설정 (현재 Google 뉴스 RSS만 사용 중 — 사이드바에서 키를 등록하면 국내 뉴스가 함께 수집됩니다)"
+        )
 
     # 3. Sample fallback if nothing collected
     if not collected and use_sample_fallback:

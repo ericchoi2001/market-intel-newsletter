@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import re
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
 from src.models import NewsItem, PriceAnalytics
+from src.utils import now_kst, sanitize_filename_slug
+
+_MAX_PACKET_NEWS_ITEMS = 10
 
 
 def _fmt_number(value: Optional[float], decimals: int = 2) -> str:
@@ -20,14 +21,6 @@ def _fmt_pct(value: Optional[float]) -> str:
     if value is None:
         return "N/A"
     return f"{value:+.2f}%"
-
-
-def _sanitize_filename_part(text: str, max_len: int = 40) -> str:
-    cleaned = re.sub(r"[^\w가-힣-]+", "_", text.strip())
-    cleaned = re.sub(r"_+", "_", cleaned).strip("_-")
-    if not cleaned:
-        return "briefing"
-    return cleaned[:max_len].rstrip("_-") or "briefing"
 
 
 def _format_price_section(
@@ -99,7 +92,8 @@ def _format_price_section(
 
 def _format_news_section(news_items: list[NewsItem]) -> list[str]:
     selected_items = [item for item in news_items if item.selected]
-    lines: list[str] = [f"## [후보 뉴스 목록] (총 {len(selected_items)}건 선택됨)"]
+    cap_note = " (상위 10건 우선 포함)" if len(selected_items) > _MAX_PACKET_NEWS_ITEMS else ""
+    lines: list[str] = [f"## [후보 뉴스 목록] (총 {len(selected_items)}건 선택됨{cap_note})"]
 
     if not selected_items:
         lines.extend(["", "- 선택된 후보 뉴스가 없습니다."])
@@ -113,17 +107,18 @@ def _format_news_section(news_items: list[NewsItem]) -> list[str]:
         ]
     )
 
-    for idx, item in enumerate(selected_items, start=1):
-        summary_text = item.summary.strip() if item.summary and item.summary.strip() else "(요약 없음)"
+    for idx, item in enumerate(selected_items[:_MAX_PACKET_NEWS_ITEMS], start=1):
         lines.extend(
             [
                 f"### {idx}. {item.title}",
                 f"- **출처**: {item.source} | **게시일**: {item.published_at} | **카테고리**: {item.category}",
                 f"- **URL**: {item.url}",
-                f"- **요약**: {summary_text}",
-                "",
             ]
         )
+        summary_text = item.summary.strip() if item.summary else ""
+        if summary_text:
+            lines.append(f"- **요약**: {summary_text}")
+        lines.append("")
 
     return lines
 
@@ -175,7 +170,7 @@ def build_copilot_briefing_packet(
     custom_instruction: str = "",
 ) -> str:
     """Build a structured Korean Markdown briefing packet for M365 Copilot Agent Builder."""
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    now_str = now_kst().strftime("%Y-%m-%d %H:%M")
     selected_count = sum(1 for item in news_items if item.selected)
     extra_note = custom_instruction.strip() if custom_instruction and custom_instruction.strip() else "없음"
 
@@ -207,8 +202,8 @@ def save_briefing_packet(
     target_dir = Path(output_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    safe_keyword = _sanitize_filename_part(keyword)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    safe_keyword = sanitize_filename_slug(keyword)
+    timestamp = now_kst().strftime("%Y%m%d_%H%M%S")
     filename = f"copilot_packet_{safe_keyword}_{timestamp}.md"
     output_path = target_dir / filename
     output_path.write_text(packet_text, encoding="utf-8")

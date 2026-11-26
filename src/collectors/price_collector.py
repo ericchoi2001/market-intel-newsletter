@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 from typing import Any, Optional
 
@@ -11,9 +10,23 @@ import yfinance as yf
 
 from src.config_loader import PROJECT_ROOT
 from src.models import PricePoint, PriceSeries
+from src.utils import read_tabular_file
 
 _DATE_ALIASES = {"date", "날짜", "일자", "기준일", "시점", "timestamp"}
 _VALUE_ALIASES = {"value", "price", "가격", "단가", "종가", "close", "시세", "지수"}
+
+
+def apply_yfinance_proxy(settings: dict[str, Any] | None = None) -> None:
+    """Apply configured HTTP/HTTPS proxy to yfinance safely if available."""
+    net = settings.get("network", {}) if isinstance(settings, dict) else {}
+    if not isinstance(net, dict):
+        return
+    proxy_url = str(net.get("https_proxy") or net.get("http_proxy") or "").strip()
+    if proxy_url and hasattr(yf, "set_config"):
+        try:
+            yf.set_config(proxy=proxy_url)
+        except Exception:
+            pass
 
 
 def fetch_yfinance_series(
@@ -25,7 +38,7 @@ def fetch_yfinance_series(
     settings: dict[str, Any] | None = None,
 ) -> PriceSeries:
     """Fetch historical closing prices from Yahoo Finance via yfinance."""
-    del settings  # Reserved for future session/proxy overrides
+    apply_yfinance_proxy(settings)
     clean_ticker = ticker.strip()
     if not clean_ticker:
         raise ValueError("유효한 티커(ticker)가 지정되지 않았습니다.")
@@ -63,42 +76,6 @@ def fetch_yfinance_series(
     )
 
 
-def _read_price_dataframe(file_obj_or_path: str | Path | Any) -> tuple[pd.DataFrame, str]:
-    """Read a CSV or Excel price file from path or file-like object."""
-    if isinstance(file_obj_or_path, (str, Path)):
-        path = Path(file_obj_or_path)
-        if not path.exists():
-            raise FileNotFoundError(f"가격 파일을 찾을 수 없습니다: {path}")
-        if path.suffix.lower() in {".xlsx", ".xls"}:
-            return pd.read_excel(path, engine="openpyxl"), path.name
-        last_err: Exception | None = None
-        for enc in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
-            try:
-                return pd.read_csv(path, encoding=enc), path.name
-            except UnicodeDecodeError as exc:
-                last_err = exc
-        raise last_err if last_err else ValueError(f"CSV 파일을 읽을 수 없습니다: {path}")
-
-    file_name = str(getattr(file_obj_or_path, "name", "") or "업로드 파일")
-    if hasattr(file_obj_or_path, "seek"):
-        file_obj_or_path.seek(0)
-    raw_bytes = file_obj_or_path.read()
-    if isinstance(raw_bytes, str):
-        raw_bytes = raw_bytes.encode("utf-8")
-
-    is_excel = file_name.lower().endswith((".xlsx", ".xls")) or raw_bytes[:2] == b"PK"
-    if is_excel:
-        return pd.read_excel(io.BytesIO(raw_bytes), engine="openpyxl"), file_name
-
-    last_err = None
-    for enc in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
-        try:
-            return pd.read_csv(io.BytesIO(raw_bytes), encoding=enc), file_name
-        except UnicodeDecodeError as exc:
-            last_err = exc
-    raise last_err if last_err else ValueError("업로드된 CSV 파일을 읽을 수 없습니다.")
-
-
 def _detect_column(columns: Any, aliases: set[str]) -> str | None:
     for col in columns:
         if str(col).strip().lower() in aliases:
@@ -113,7 +90,7 @@ def load_price_from_file(
     currency: str = "KRW",
 ) -> PriceSeries:
     """Load PriceSeries from a CSV or Excel file with Korean/English column auto-detection."""
-    df, source_name = _read_price_dataframe(file_obj_or_path)
+    df, source_name = read_tabular_file(file_obj_or_path)
     if df.empty:
         raise ValueError("가격 파일이 비어 있습니다.")
 
