@@ -188,6 +188,35 @@ def _resolve_naver_press(url: str) -> str:
     return domain
 
 
+def _safe_http_get(
+    url: str,
+    req_kwargs: dict[str, Any],
+    **extra_kwargs: Any,
+) -> requests.Response:
+    """Perform HTTP GET with automatic SSL fallback for corporate SSL inspection proxies."""
+    merged = {**req_kwargs, **extra_kwargs}
+    if merged.get("verify") is False:
+        try:
+            import urllib3
+
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        except Exception:
+            pass
+    try:
+        return requests.get(url, **merged)
+    except requests.exceptions.SSLError:
+        if merged.get("verify", True) is False:
+            raise
+        try:
+            import urllib3
+
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        except Exception:
+            pass
+        fallback_kwargs = {**merged, "verify": False}
+        return requests.get(url, **fallback_kwargs)
+
+
 def fetch_google_news_rss(
     keyword: str,
     days: int = 7,
@@ -200,7 +229,7 @@ def fetch_google_news_rss(
         f"q={encoded}+when:{int(days)}d&hl=ko&gl=KR&ceid=KR:ko"
     )
     req_kwargs = get_requests_kwargs(settings or {})
-    resp = requests.get(url, **req_kwargs)
+    resp = _safe_http_get(url, req_kwargs)
     resp.raise_for_status()
 
     feed = feedparser.parse(resp.content)
@@ -257,11 +286,11 @@ def fetch_naver_news_api(
         "display": max(1, min(int(max_items), 100)),
         "sort": "date",
     }
-    resp = requests.get(
+    resp = _safe_http_get(
         "https://openapi.naver.com/v1/search/news.json",
+        req_kwargs,
         params=params,
         headers=headers,
-        **req_kwargs,
     )
     resp.raise_for_status()
     payload = resp.json()

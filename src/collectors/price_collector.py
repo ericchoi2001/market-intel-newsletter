@@ -22,11 +22,36 @@ def apply_yfinance_proxy(settings: dict[str, Any] | None = None) -> None:
     if not isinstance(net, dict):
         return
     proxy_url = str(net.get("https_proxy") or net.get("http_proxy") or "").strip()
-    if proxy_url and hasattr(yf, "set_config"):
-        try:
+    if not proxy_url:
+        return
+    try:
+        if hasattr(yf, "config") and hasattr(yf.config, "network"):
+            yf.config.network.proxy = proxy_url
+            return
+        if hasattr(yf, "set_config"):
             yf.set_config(proxy=proxy_url)
-        except Exception:
-            pass
+    except Exception:
+        pass
+
+
+def _build_insecure_yfinance_session(settings: dict[str, Any] | None = None) -> Any | None:
+    """Build a curl_cffi session with verify=False for corporate SSL inspection networks."""
+    try:
+        from curl_cffi import requests as curl_requests
+
+        net = settings.get("network", {}) if isinstance(settings, dict) else {}
+        proxies: dict[str, str] = {}
+        if isinstance(net, dict):
+            if net.get("http_proxy"):
+                proxies["http"] = str(net["http_proxy"]).strip()
+            if net.get("https_proxy"):
+                proxies["https"] = str(net["https_proxy"]).strip()
+        kwargs: dict[str, Any] = {"impersonate": "chrome", "verify": False}
+        if proxies:
+            kwargs["proxies"] = proxies
+        return curl_requests.Session(**kwargs)
+    except Exception:
+        return None
 
 
 def fetch_yfinance_series(
@@ -37,13 +62,48 @@ def fetch_yfinance_series(
     period: str = "3mo",
     settings: dict[str, Any] | None = None,
 ) -> PriceSeries:
-    """Fetch historical closing prices from Yahoo Finance via yfinance."""
+    """Fetch historical closing prices from Yahoo Finance with automatic corporate SSL fallback."""
     apply_yfinance_proxy(settings)
     clean_ticker = ticker.strip()
     if not clean_ticker:
         raise ValueError("유효한 티커(ticker)가 지정되지 않았습니다.")
 
-    hist = yf.Ticker(clean_ticker).history(period=period)
+    net = settings.get("network", {}) if isinstance(settings, dict) else {}
+    ssl_verify = bool(net.get("ssl_verify", True)) if isinstance(net, dict) else True
+
+    hist = None
+    first_err: Exception | None = None
+    if not ssl_verify:
+        insecure_session = _build_insecure_yfinance_session(settings)
+        if insecure_session is not None:
+            hist = yf.Ticker(clean_ticker, session=insecure_session).history(period=period)
+        else:
+            hist = yf.Ticker(clean_ticker).history(period=period)
+    else:
+        try:
+            hist = yf.Ticker(clean_ticker).history(period=period)
+        except Exception as exc:
+            first_err = exc
+        if (hist is None or getattr(hist, "empty", True)) and first_err is not None:
+            insecure_session = _build_insecure_yfinance_session(settings)
+            if insecure_session is not None:
+                try:
+                    hist = yf.Ticker(clean_ticker, session=insecure_session).history(period=period)
+                except Exception:
+                    raise first_err
+            else:
+                raise first_err
+        elif hist is None or getattr(hist, "empty", True):
+            # yfinance often swallows curl SSL certificate errors and returns an empty DataFrame
+            insecure_session = _build_insecure_yfinance_session(settings)
+            if insecure_session is not None:
+                try:
+                    retry_hist = yf.Ticker(clean_ticker, session=insecure_session).history(period=period)
+                    if retry_hist is not None and not retry_hist.empty:
+                        hist = retry_hist
+                except Exception:
+                    pass
+
     if hist is None or hist.empty or "Close" not in hist.columns:
         raise ValueError(f"티커 '{clean_ticker}'의 시세 데이터를 가져오지 못했습니다.")
 

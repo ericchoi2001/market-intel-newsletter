@@ -41,7 +41,7 @@ def load_settings(root: Path | None = None) -> dict[str, Any]:
     if load_dotenv is not None:
         env_path = base_dir / ".env"
         if env_path.exists():
-            load_dotenv(env_path, override=False)
+            load_dotenv(env_path, override=True)
 
     settings = _load_yaml(base_dir / "config" / "settings.yaml")
     local_override = _load_yaml(base_dir / "config" / "local_settings.yaml")
