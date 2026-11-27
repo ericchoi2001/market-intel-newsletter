@@ -8,7 +8,10 @@ from typing import Any
 import yaml
 import yfinance as yf
 
-from src.collectors.price_collector import apply_yfinance_proxy
+from src.collectors.price_collector import (
+    _build_insecure_yfinance_session,
+    apply_yfinance_proxy,
+)
 from src.config_loader import PROJECT_ROOT
 from src.models import TickerCandidate
 
@@ -133,12 +136,36 @@ def search_yahoo_tickers(
         return []
 
     apply_yfinance_proxy(settings)
+    net = settings.get("network", {}) if isinstance(settings, dict) else {}
+    ssl_verify = bool(net.get("ssl_verify", True)) if isinstance(net, dict) else True
 
-    try:
-        search_result = yf.Search(clean_query, max_results=max_results)
-        quotes = getattr(search_result, "quotes", None) or []
-    except Exception:
-        return []
+    quotes = []
+    if not ssl_verify:
+        insecure_session = _build_insecure_yfinance_session(settings)
+        try:
+            search_result = (
+                yf.Search(clean_query, max_results=max_results, session=insecure_session)
+                if insecure_session is not None
+                else yf.Search(clean_query, max_results=max_results)
+            )
+            quotes = getattr(search_result, "quotes", None) or []
+        except Exception:
+            return []
+    else:
+        try:
+            search_result = yf.Search(clean_query, max_results=max_results)
+            quotes = getattr(search_result, "quotes", None) or []
+        except Exception:
+            insecure_session = _build_insecure_yfinance_session(settings)
+            if insecure_session is None:
+                return []
+            try:
+                search_result = yf.Search(
+                    clean_query, max_results=max_results, session=insecure_session
+                )
+                quotes = getattr(search_result, "quotes", None) or []
+            except Exception:
+                return []
 
     results: list[TickerCandidate] = []
     for quote in quotes:
